@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wellness Chat</title>
+<style>
+  :root {
+    --accent: #7c5cbf;
+    --accent-hover: #6a4aa8;
+    --accent-soft: #f3eefa;
+    --bg: #f4f2f8;
+    --card: #ffffff;
+    --text: #26232e;
+    --text-muted: #928da0;
+    --bubble-assistant: #f6f1fb;
+    --border: #ece9f2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: #f8f7fb;
+    background-image: radial-gradient(circle, #e3ddef 1.5px, transparent 1.5px);
+    background-size: 26px 26px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 24px;
+    color: var(--text);
+  }
+
+  .chat-container {
+    width: 100%;
+    max-width: 560px;
+    background: var(--card);
+    border-radius: 24px;
+    box-shadow: 0 20px 60px rgba(70, 50, 110, 0.12), 0 2px 8px rgba(70, 50, 110, 0.06);
+    display: flex;
+    flex-direction: column;
+    height: 88vh;
+    overflow: hidden;
+    position: relative;
+  }
+  .chat-container::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #7c5cbf, #9b8cf0, #7c9bf0);
+  }
+
+  .chat-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--border);
+  }
+  .chat-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), #b39ddb);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .chat-header-text h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .chat-header-text p {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #22c55e;
+    display: inline-block;
+  }
+
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .chat-messages::-webkit-scrollbar { width: 6px; }
+  .chat-messages::-webkit-scrollbar-thumb { background: #e2dcee; border-radius: 6px; }
+  .chat-messages::-webkit-scrollbar-track { background: transparent; }
+
+  /* ---- Welcome / empty state ---- */
+  .welcome-screen {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 10px;
+  }
+  .welcome-logo {
+    width: 60px;
+    height: 60px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, var(--accent), #b39ddb);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    margin-bottom: 16px;
+    box-shadow: 0 10px 24px rgba(124, 92, 191, 0.35);
+  }
+  .welcome-screen h2 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .accent-text { color: var(--accent); }
+  .welcome-subtitle {
+    margin: 6px 0 26px;
+    font-size: 13.5px;
+    color: var(--text-muted);
+  }
+  .suggestion-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    width: 100%;
+  }
+  .suggestion-card {
+    background: #fff;
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 10px;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s ease, transform 0.1s ease;
+  }
+  .suggestion-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+  .suggestion-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    background: var(--accent-soft);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    margin-bottom: 8px;
+  }
+  .suggestion-card h4 {
+    margin: 0 0 3px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.3;
+  }
+  .suggestion-card p {
+    margin: 0;
+    font-size: 10.5px;
+    color: var(--text-muted);
+    line-height: 1.3;
+  }
+
+  /* ---- Message rows ---- */
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .message-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    animation: rise 0.2s ease-out;
+  }
+  .message-row.user { justify-content: flex-end; }
+  .message-row.assistant { justify-content: flex-start; }
+
+  .avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+  }
+  .avatar.assistant {
+    background: linear-gradient(135deg, var(--accent), #b39ddb);
+  }
+  .avatar.user {
+    background: #eceef5;
+  }
+
+  .message {
+    max-width: 74%;
+    padding: 11px 15px;
+    border-radius: 16px;
+    line-height: 1.5;
+    font-size: 14.5px;
+    white-space: pre-wrap;
+  }
+  .message.user {
+    background: #fff;
+    color: var(--text);
+    border: 1.5px solid var(--border);
+    border-bottom-right-radius: 5px;
+  }
+  .message.assistant {
+    background: var(--bubble-assistant);
+    color: var(--text);
+    border-bottom-left-radius: 5px;
+  }
+  .message.pending {
+    background: var(--bubble-assistant);
+    color: var(--text-muted);
+    font-style: italic;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-bottom-left-radius: 5px;
+  }
+  .dot-flash {
+    display: inline-flex;
+    gap: 3px;
+  }
+  .dot-flash span {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    animation: blink 1.2s infinite ease-in-out;
+  }
+  .dot-flash span:nth-child(2) { animation-delay: 0.2s; }
+  .dot-flash span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink {
+    0%, 80%, 100% { opacity: 0.25; }
+    40% { opacity: 1; }
+  }
+
+  .chat-input {
+    display: flex;
+    align-items: center;
+    border-top: 1px solid var(--border);
+    padding: 14px 16px;
+    gap: 10px;
+  }
+  .chat-input input {
+    flex: 1;
+    padding: 11px 16px;
+    border: 1.5px solid var(--border);
+    background: #fafafc;
+    border-radius: 24px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .chat-input input:focus {
+    border-color: var(--accent);
+    background: #fff;
+  }
+  .chat-input button {
+    height: 42px;
+    padding: 0 18px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 22px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+  .chat-input button:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+  .chat-input button:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+  .chat-input button:disabled {
+    background: #cdbfe6;
+    cursor: not-allowed;
+  }
+  .chat-input button svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .exercise-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 3px 2px;
+    padding: 5px 13px;
+    background: #fff;
+    color: var(--accent);
+    border: 1.5px solid var(--accent);
+    border-radius: 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  }
+  .exercise-btn:hover {
+    background: var(--accent);
+    color: #fff;
+    transform: translateY(-1px);
+  }
+  .exercise-btn::before {
+    content: "▶";
+    font-size: 9px;
+  }
+
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(30, 22, 44, 0.5);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 10;
+  }
+  .modal-overlay.hidden {
+    display: none;
+  }
+  .modal-card {
+    background: #fff;
+    border-radius: 18px;
+    max-width: 440px;
+    width: 100%;
+    padding: 24px;
+    position: relative;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+    animation: rise 0.18s ease-out;
+  }
+  .modal-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: var(--bubble-assistant);
+    border-radius: 50%;
+    font-size: 16px;
+    cursor: pointer;
+    color: var(--text-muted);
+    line-height: 1;
+  }
+  .modal-close:hover {
+    background: var(--border);
+  }
+  .modal-card h3 {
+    margin: 0 8px 8px 0;
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .modal-card p {
+    font-size: 14px;
+    color: #5c5568;
+    line-height: 1.55;
+    margin: 0;
+  }
+  .modal-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 14px 0;
+  }
+  .modal-tag {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 11px;
+    border-radius: 10px;
+  }
+  .modal-video-frame {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border: none;
+    border-radius: 12px;
+    margin-top: 6px;
+    background: #000;
+  }
+
+  @media (max-width: 420px) {
+    .suggestion-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="chat-container">
+  <div class="chat-header">
+    <div class="chat-avatar">🌿</div>
+    <div class="chat-header-text">
+      <h1>Wellness Assistant</h1>
+      <p><span class="status-dot"></span>Online</p>
+    </div>
+  </div>
+
+  <div class="chat-messages" id="messages">
+    <div class="welcome-screen" id="welcome-screen">
+      <div class="welcome-logo">🌿</div>
+      <h2>Welcome to your <span class="accent-text">Wellness Assistant</span></h2>
+      <p class="welcome-subtitle">Your personal AI health &amp; fitness coach</p>
+      <div class="suggestion-grid" id="suggestion-grid"></div>
+    </div>
+  </div>
+
+  <form class="chat-input" id="chat-form">
+    <input type="text" id="message-input" placeholder="Ask about workouts, nutrition, wellness..." autocomplete="off" />
+    <button type="submit" id="send-btn" aria-label="Send">
+      Send
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M7 17L17 7M17 7H9M17 7V15" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+  </form>
+</div>
+
+<div class="modal-overlay hidden" id="modal-overlay">
+  <div class="modal-card">
+    <button class="modal-close" id="modal-close">&times;</button>
+    <h3 id="modal-title"></h3>
+    <p id="modal-description"></p>
+    <div class="modal-tags" id="modal-tags"></div>
+    <video id="modal-video" class="modal-video-frame" controls></video>
+  </div>
+</div>
+
+<script>
+  const messagesEl = document.getElementById("messages");
+  const formEl = document.getElementById("chat-form");
+  const inputEl = document.getElementById("message-input");
+  const sendBtn = document.getElementById("send-btn");
+  const welcomeScreen = document.getElementById("welcome-screen");
+  const suggestionGrid = document.getElementById("suggestion-grid");
+
+  const modalOverlay = document.getElementById("modal-overlay");
+  const modalClose = document.getElementById("modal-close");
+  const modalTitle = document.getElementById("modal-title");
+  const modalDescription = document.getElementById("modal-description");
+  const modalTags = document.getElementById("modal-tags");
+  const modalVideo = document.getElementById("modal-video");
+
+  let exerciseCatalog = {};
+
+  async function loadExercises() {
+    try {
+      const res = await fetch("/exercises");
+      const data = await res.json();
+      exerciseCatalog = Object.fromEntries(data.map((ex) => [ex.exercise_id, ex]));
+    } catch (err) {
+      console.error("Failed to load exercise catalog", err);
+    }
+  }
+
+  function closeModal() {
+    modalOverlay.classList.add("hidden");
+    modalVideo.pause();
+    modalVideo.removeAttribute("src");
+    modalVideo.load(); // fully stop playback/audio once the modal is closed
+  }
+
+  function showExerciseModal(exerciseId) {
+    const ex = exerciseCatalog[exerciseId];
+    if (!ex) return;
+    modalTitle.textContent = ex.name;
+    modalDescription.textContent = ex.description;
+    modalTags.innerHTML = "";
+    [...(ex.muscles || []), ...(ex.equipment || [])].forEach((tag) => {
+      const span = document.createElement("span");
+      span.className = "modal-tag";
+      span.textContent = tag;
+      modalTags.appendChild(span);
+    });
+    if (ex.video) {
+      modalVideo.src = ex.video;
+      modalVideo.style.display = "block";
+    } else {
+      modalVideo.style.display = "none";
+    }
+    modalOverlay.classList.remove("hidden");
+  }
+
+  modalClose.addEventListener("click", closeModal);
+  modalOverlay.addEventListener("click", (e) => {
+    if (e.target === modalOverlay) closeModal();
+  });
+
+  const EXERCISE_MARKER = /\*{0,2}\{\{exercise:(\d+):([^}]+)\}\}\*{0,2}/g;
+
+  function renderAssistantText(text, container) {
+    let lastIndex = 0;
+    let match;
+    EXERCISE_MARKER.lastIndex = 0;
+    while ((match = EXERCISE_MARKER.exec(text)) !== null) {
+      if (match.index > lastIndex) {
+        container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+      }
+      const exerciseId = parseInt(match[1], 10);
+      const exerciseName = match[2];
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "exercise-btn";
+      btn.textContent = exerciseName;
+      btn.addEventListener("click", () => showExerciseModal(exerciseId));
+      container.appendChild(btn);
+      lastIndex = EXERCISE_MARKER.lastIndex;
+    }
+    if (lastIndex < text.length) {
+      container.appendChild(document.createTextNode(text.slice(lastIndex)));
+    }
+  }
+
+  function createAvatar(role) {
+    const avatar = document.createElement("div");
+    avatar.className = `avatar ${role}`;
+    avatar.textContent = role === "assistant" ? "🌿" : "🧑";
+    return avatar;
+  }
+
+  function addMessage(text, role) {
+    const row = document.createElement("div");
+    row.className = `message-row ${role}`;
+
+    const bubble = document.createElement("div");
+    bubble.className = `message ${role}`;
+    if (role === "assistant") {
+      renderAssistantText(text, bubble);
+    } else {
+      bubble.textContent = text;
+    }
+
+    const avatar = createAvatar(role);
+    if (role === "user") {
+      row.appendChild(bubble);
+      row.appendChild(avatar);
+    } else {
+      row.appendChild(avatar);
+      row.appendChild(bubble);
+    }
+
+    messagesEl.appendChild(row);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return row;
+  }
+
+  function addPendingMessage() {
+    const row = document.createElement("div");
+    row.className = "message-row assistant";
+
+    const bubble = document.createElement("div");
+    bubble.className = "message pending";
+    bubble.innerHTML = 'Thinking<span class="dot-flash"><span></span><span></span><span></span></span>';
+
+    row.appendChild(createAvatar("assistant"));
+    row.appendChild(bubble);
+
+    messagesEl.appendChild(row);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return row;
+  }
+
+  function hideWelcomeScreen() {
+    if (welcomeScreen) welcomeScreen.remove();
+  }
+
+  const SUGGESTIONS = [
+    { icon: "🏋️", title: "Build a Workout Plan", subtitle: "Home or gym, any equipment", prompt: "Can you help me build a workout plan?" },
+    { icon: "🥗", title: "Nutrition Guidance", subtitle: "Eat smarter for your goals", prompt: "What should I eat to reach my fitness goals?" },
+    { icon: "💤", title: "Sleep & Recovery", subtitle: "Rest better, recover faster", prompt: "How can I improve my sleep and recovery?" },
+  ];
+
+  SUGGESTIONS.forEach((s) => {
+    const card = document.createElement("div");
+    card.className = "suggestion-card";
+    card.innerHTML = `<div class="suggestion-icon">${s.icon}</div><h4>${s.title}</h4><p>${s.subtitle}</p>`;
+    card.addEventListener("click", () => {
+      inputEl.value = s.prompt;
+      formEl.requestSubmit();
+    });
+    suggestionGrid.appendChild(card);
+  });
+
+  formEl.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = inputEl.value.trim();
+    if (!text) return;
+
+    hideWelcomeScreen();
+    addMessage(text, "user");
+    inputEl.value = "";
+    inputEl.disabled = true;
+    sendBtn.disabled = true;
+
+    const pending = addPendingMessage();
+
+    try {
+      const res = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text }),
+      });
+      if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+      const data = await res.json();
+      pending.remove();
+      addMessage(data.answer, "assistant");
+    } catch (err) {
+      pending.remove();
+      addMessage("Something went wrong. Please try again.", "assistant");
+      console.error(err);
+    } finally {
+      inputEl.disabled = false;
+      sendBtn.disabled = false;
+      inputEl.focus();
+    }
+  });
+
+  loadExercises();
+</script>
+
+</body>
+</html>
